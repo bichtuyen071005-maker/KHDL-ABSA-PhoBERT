@@ -10,10 +10,14 @@ import numpy as np, pandas as pd
 import streamlit as st
 import torch, torch.nn as nn
 import matplotlib.pyplot as plt, seaborn as sns
-from transformers import AutoTokenizer, AutoModel
+from transformers import AutoTokenizer, AutoModel, AutoConfig
 
-MODEL_DIR = os.environ.get("MODEL_DIR", "/content/drive/MyDrive/DoAn_KHDL/phobert_absa")
+# Thư mục mô hình: trên Colab dùng Google Drive; trên máy chủ (Streamlit Cloud) tự tải từ link Drive công khai.
+COLAB_DIR = "/content/drive/MyDrive/DoAn_KHDL/phobert_absa"
+MODEL_DIR = os.environ.get("MODEL_DIR", COLAB_DIR if os.path.isdir(COLAB_DIR) else os.path.abspath("phobert_absa"))
+MODEL_URL = os.environ.get("MODEL_URL", "https://drive.google.com/drive/folders/1iIkRUMTNhzcMtZViIzJVrzWmnoxlxS_4")
 VN_DIR    = os.environ.get("VN_DIR", os.path.abspath("vncorenlp"))
+torch.set_num_threads(max(1, min(2, os.cpu_count() or 1)))
 
 st.set_page_config(page_title="Phân tích cảm xúc đa khía cạnh", page_icon="📱", layout="wide")
 
@@ -47,31 +51,52 @@ def clean(s):
 class PhoBERTABSA(nn.Module):
     def __init__(self, name, dropout=0.1):
         super().__init__()
-        self.bert = AutoModel.from_pretrained(name)
+        # Chỉ dựng khung PhoBERT từ cấu hình, không tải trọng số gốc (trọng số đã tinh chỉnh nằm trong model.pt):
+        # tiết kiệm khoảng 500 MB bộ nhớ và thời gian tải.
+        self.bert = AutoModel.from_config(AutoConfig.from_pretrained(name))
         self.drop = nn.Dropout(dropout)
         self.heads = nn.Linear(self.bert.config.hidden_size, 10 * 4)
     def forward(self, input_ids, attention_mask):
         cls = self.bert(input_ids=input_ids, attention_mask=attention_mask).last_hidden_state[:, 0]
         return self.heads(self.drop(cls)).view(-1, 10, 4)
 
-@st.cache_resource(show_spinner="Đang nạp mô hình PhoBERT và VnCoreNLP (chỉ lần đầu)…")
-def load_all():
+@st.cache_resource(show_spinner="Đang khởi động công cụ tách từ VnCoreNLP (chỉ lần đầu)…")
+def load_segmenter():
+    # Java (VnCoreNLP) chỉ khởi động được một lần trong mỗi tiến trình, nên tách riêng và lưu bộ nhớ đệm.
     import py_vncorenlp
     home = os.getcwd()
     os.makedirs(VN_DIR, exist_ok=True)
     if not os.path.exists(os.path.join(VN_DIR, "VnCoreNLP-1.2.jar")):
         py_vncorenlp.download_model(save_dir=VN_DIR)
-    seg = py_vncorenlp.VnCoreNLP(annotators=["wseg"], save_dir=VN_DIR)
-    os.chdir(home)
-    cfg = json.load(open(os.path.join(MODEL_DIR, "config.json")))
-    tok = AutoTokenizer.from_pretrained(MODEL_DIR)
+    try:
+        return py_vncorenlp.VnCoreNLP(annotators=["wseg"], save_dir=VN_DIR, max_heap_size="-Xmx512m")
+    finally:
+        os.chdir(home)
+
+@st.cache_resource(show_spinner="Đang nạp mô hình PhoBERT (lần đầu có thể mất vài phút)…")
+def load_model():
+    model_dir = MODEL_DIR
+    if not os.path.exists(os.path.join(model_dir, "model.pt")):
+        import gdown
+        gdown.download_folder(MODEL_URL, output=model_dir, quiet=True)
+        # Link có thể là thư mục mô hình hoặc thư mục cha: tìm thư mục chứa model.pt
+        for root, _, fs in os.walk(model_dir):
+            if "model.pt" in fs and "config.json" in fs:
+                model_dir = root; break
+    cfg = json.load(open(os.path.join(model_dir, "config.json")))
+    tok = AutoTokenizer.from_pretrained(model_dir)
     model = PhoBERTABSA(cfg["MODEL_NAME"])
-    model.load_state_dict(torch.load(os.path.join(MODEL_DIR, "model.pt"), map_location="cpu"))
+    state = torch.load(os.path.join(model_dir, "model.pt"), map_location="cpu", mmap=True, weights_only=True)
+    res = model.load_state_dict(state, strict=False); del state
+    bad = [k for k in res.missing_keys + res.unexpected_keys if "position_ids" not in k]
+    if bad:
+        raise RuntimeError(f"Trọng số không khớp với mô hình: {bad[:5]}")
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(dev).eval()
-    return seg, cfg, tok, model, dev
+    return cfg, tok, model, dev
 
-seg, cfg, tok, model, DEVICE = load_all()
+seg = load_segmenter()
+cfg, tok, model, DEVICE = load_model()
 ASPECTS, PB_LEN = cfg["ASPECTS"], cfg["PB_LEN"]
 
 def segment(s):

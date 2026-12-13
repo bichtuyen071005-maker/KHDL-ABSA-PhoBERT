@@ -1,7 +1,9 @@
-streamlit
+--extra-index-url https://download.pytorch.org/whl/cpu
 torch
 transformers
+streamlit
 py_vncorenlp
+gdown
 pandas
 numpy
 matplotlib
