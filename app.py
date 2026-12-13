@@ -48,12 +48,23 @@ def clean(s):
     s = re.sub(r"\s+", " ", s).strip()
     return " ".join(TEENCODE.get(w, w) for w in s.split())
 
+def phobert_config(name):
+    # Cấu hình cố định của vinai/phobert-base. Ghi sẵn ở đây vì mô hình gốc trên Hugging Face hiện yêu cầu đăng nhập;
+    # toàn bộ trọng số đã tinh chỉnh nằm trong model.pt nên không cần tải gì thêm.
+    if "phobert-base" in str(name):
+        from transformers import RobertaConfig
+        return RobertaConfig(vocab_size=64001, hidden_size=768, num_hidden_layers=12, num_attention_heads=12,
+                             intermediate_size=3072, hidden_act="gelu", hidden_dropout_prob=0.1,
+                             attention_probs_dropout_prob=0.1, max_position_embeddings=258, type_vocab_size=1,
+                             initializer_range=0.02, layer_norm_eps=1e-05, pad_token_id=1, bos_token_id=0, eos_token_id=2)
+    return AutoConfig.from_pretrained(name)
+
 class PhoBERTABSA(nn.Module):
     def __init__(self, name, dropout=0.1):
         super().__init__()
         # Chỉ dựng khung PhoBERT từ cấu hình, không tải trọng số gốc (trọng số đã tinh chỉnh nằm trong model.pt):
         # tiết kiệm khoảng 500 MB bộ nhớ và thời gian tải.
-        self.bert = AutoModel.from_config(AutoConfig.from_pretrained(name))
+        self.bert = AutoModel.from_config(phobert_config(name))
         self.drop = nn.Dropout(dropout)
         self.heads = nn.Linear(self.bert.config.hidden_size, 10 * 4)
     def forward(self, input_ids, attention_mask):
