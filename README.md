@@ -1,11 +1,5 @@
 # Phân tích cảm xúc đa khía cạnh bình luận khách hàng tiếng Việt bằng PhoBERT
 
-Đồ án cuối kỳ học phần **Khoa học dữ liệu ứng dụng** (THU088)
-Trường Đại học Khoa học Xã hội và Nhân văn – ĐHQG-HCM
-
-- **Sinh viên:** Phạm Nguyễn Bích Tuyền – MSSV 2356210055
-- **Giảng viên hướng dẫn:** ThS. Trần Đình Anh Huy
-
 ## Giới thiệu
 
 Một bình luận như *“pin trâu, chụp ảnh đẹp nhưng giá hơi cao, nhân viên tư vấn nhiệt tình”* chứa nhiều nhận xét về nhiều khía cạnh khác nhau, có khen và có chê, nhưng doanh nghiệp thường chỉ nhìn thấy điểm sao trung bình. Đồ án tìm hiểu mô hình ngôn ngữ huấn luyện sẵn **PhoBERT** cho bài toán **phân tích cảm xúc đa khía cạnh** (Aspect-Based Sentiment Analysis): với mỗi bình luận, mô hình xác định khách hàng khen, chê hay trung tính ở từng khía cạnh trong **10 khía cạnh** của điện thoại (màn hình, camera, tính năng, pin, hiệu năng, bộ nhớ, thiết kế, giá, đánh giá chung, dịch vụ và phụ kiện).
