@@ -63,11 +63,16 @@ class PhoBERTABSA(nn.Module):
 @st.cache_resource(show_spinner="Đang khởi động công cụ tách từ VnCoreNLP (chỉ lần đầu)…")
 def load_segmenter():
     # Java (VnCoreNLP) chỉ khởi động được một lần trong mỗi tiến trình, nên tách riêng và lưu bộ nhớ đệm.
-    import py_vncorenlp
+    import py_vncorenlp, urllib.request
     home = os.getcwd()
-    os.makedirs(VN_DIR, exist_ok=True)
-    if not os.path.exists(os.path.join(VN_DIR, "VnCoreNLP-1.2.jar")):
-        py_vncorenlp.download_model(save_dir=VN_DIR)
+    # Tự tải 3 tệp cần cho tách từ (không dùng wget, vì máy chủ có thể không có wget).
+    base = "https://raw.githubusercontent.com/vncorenlp/VnCoreNLP/master/"
+    for rel in ["VnCoreNLP-1.2.jar", "models/wordsegmenter/vi-vocab", "models/wordsegmenter/wordsegmenter.rdr"]:
+        dst = os.path.join(VN_DIR, rel)
+        if not os.path.exists(dst) or os.path.getsize(dst) == 0:
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            urllib.request.urlretrieve(base + rel, dst + ".part")
+            os.replace(dst + ".part", dst)
     try:
         return py_vncorenlp.VnCoreNLP(annotators=["wseg"], save_dir=VN_DIR, max_heap_size="-Xmx512m")
     finally:
