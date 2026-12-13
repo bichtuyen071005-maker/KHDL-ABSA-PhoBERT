@@ -63,7 +63,11 @@ class PhoBERTABSA(nn.Module):
 @st.cache_resource(show_spinner="Đang khởi động công cụ tách từ VnCoreNLP (chỉ lần đầu)…")
 def load_segmenter():
     # Java (VnCoreNLP) chỉ khởi động được một lần trong mỗi tiến trình, nên tách riêng và lưu bộ nhớ đệm.
-    import py_vncorenlp, urllib.request
+    import shutil, urllib.request
+    # pyjnius cần JAVA_HOME; máy chủ chỉ có JRE (không có javac) nên tự xác định từ vị trí lệnh java.
+    if not os.environ.get("JAVA_HOME") and shutil.which("java"):
+        os.environ["JAVA_HOME"] = os.path.dirname(os.path.dirname(os.path.realpath(shutil.which("java"))))
+    import py_vncorenlp
     home = os.getcwd()
     # Tự tải 3 tệp cần cho tách từ (không dùng wget, vì máy chủ có thể không có wget).
     base = "https://raw.githubusercontent.com/vncorenlp/VnCoreNLP/master/"
