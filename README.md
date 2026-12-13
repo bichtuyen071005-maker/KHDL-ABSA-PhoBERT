@@ -79,7 +79,7 @@ pip install -r requirements.txt
 MODEL_DIR=/duong/dan/toi/phobert_absa streamlit run app.py
 ```
 
-File mô hình `model.pt` nặng khoảng 500 MB, vượt giới hạn 100 MB của GitHub, nên không nằm trong kho này. Mô hình được lưu tại: *[dán link thư mục mô hình trên Google Drive]*
+File mô hình `model.pt` nặng khoảng 500 MB, vượt giới hạn 100 MB của GitHub, nên không nằm trong kho này. Mô hình được lưu tại: *(https://drive.google.com/drive/folders/1iIkRUMTNhzcMtZViIzJVrzWmnoxlxS_4?usp=sharing)*
 
 ## Tài liệu tham khảo chính
 
