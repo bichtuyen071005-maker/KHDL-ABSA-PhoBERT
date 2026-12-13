@@ -1,0 +1,12 @@
+# Mô hình và dữ liệu lớn (không đưa lên GitHub)
+*.pt
+*.bin
+*.safetensors
+phobert_absa/
+vncorenlp/
+UIT-ViSFD/
+# Tệp sinh ra khi chạy
+__pycache__/
+.ipynb_checkpoints/
+figures/
+*.log
